@@ -1,0 +1,10 @@
+{
+  "total_samples": 28968,
+  "train_samples": 23174,
+  "test_samples": 5794,
+  "fake_offers_train": 1075,
+  "fake_offers_test": 283,
+  "fake_percentage_train": 4.638819366531457,
+  "fake_percentage_test": 4.884363134276838,
+  "processed_at": "2025-08-02T08:15:07.804978"
+}

@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detection Logs - Fake Offer Detector</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .log-card {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            border-left: 4px solid #667eea;
+        }
+        .log-card.fake {
+            border-left-color: #dc3545;
+        }
+        .log-card.genuine {
+            border-left-color: #28a745;
+        }
+        .log-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .log-timestamp {
+            color: #666;
+            font-size: 0.9rem;
+        }
+        .log-prediction {
+            font-weight: bold;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 0.9rem;
+        }
+        .log-prediction.fake {
+            background-color: #dc3545;
+            color: white;
+        }
+        .log-prediction.genuine {
+            background-color: #28a745;
+            color: white;
+        }
+        .log-confidence {
+            font-size: 0.9rem;
+            color: #666;
+        }
+        .log-reasons {
+            margin-top: 10px;
+            font-size: 0.9rem;
+        }
+        .log-reason {
+            background-color: #f8f9fa;
+            padding: 5px 10px;
+            border-radius: 5px;
+            margin: 2px 0;
+            display: inline-block;
+            margin-right: 5px;
+        }
+        .navbar-brand {
+            font-weight: bold;
+            color: #667eea !important;
+        }
+        .nav-link {
+            color: #667eea !important;
+        }
+        .nav-link.active {
+            background-color: #667eea !important;
+            color: white !important;
+        }
+        .filter-section {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .stats-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .stats-value {
+            font-size: 2rem;
+            font-weight: bold;
+        }
+        .stats-label {
+            font-size: 1rem;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-light">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-shield-alt"></i> Fake Offer Detector
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/performance">Performance</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="/logs">Logs</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <h1 class="mb-4">
+            <i class="fas fa-list-alt"></i> Detection Logs
+        </h1>
+
+        <!-- Statistics Cards -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="stats-card">
+                    <div class="stats-value" id="totalDetections">0</div>
+                    <div class="stats-label">Total Detections</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stats-card">
+                    <div class="stats-value" id="fakeDetections">0</div>
+                    <div class="stats-label">Fake Detections</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stats-card">
+                    <div class="stats-value" id="genuineDetections">0</div>
+                    <div class="stats-label">Genuine Detections</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stats-card">
+                    <div class="stats-value" id="avgConfidence">0%</div>
+                    <div class="stats-label">Avg Confidence</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="filter-section">
+            <h5><i class="fas fa-filter"></i> Filters</h5>
+            <div class="row">
+                <div class="col-md-3">
+                    <label for="predictionFilter" class="form-label">Prediction</label>
+                    <select class="form-select" id="predictionFilter">
+                        <option value="all">All</option>
+                        <option value="fake">Fake</option>
+                        <option value="genuine">Genuine</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="confidenceFilter" class="form-label">Min Confidence</label>
+                    <input type="range" class="form-range" id="confidenceFilter" min="0" max="100" value="0">
+                    <small class="text-muted">0% - 100%</small>
+                </div>
+                <div class="col-md-3">
+                    <label for="dateFilter" class="form-label">Date Range</label>
+                    <select class="form-select" id="dateFilter">
+                        <option value="all">All Time</option>
+                        <option value="today">Today</option>
+                        <option value="week">This Week</option>
+                        <option value="month">This Month</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">&nbsp;</label>
+                    <button class="btn btn-primary w-100" onclick="applyFilters()">
+                        <i class="fas fa-search"></i> Apply Filters
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Logs Container -->
+        <div id="logsContainer">
+            <!-- Sample logs will be loaded here -->
+            <div class="text-center text-muted">
+                <i class="fas fa-spinner fa-spin fa-2x"></i>
+                <p>Loading logs...</p>
+            </div>
+        </div>
+
+        <!-- Pagination -->
+        <nav aria-label="Logs pagination">
+            <ul class="pagination justify-content-center" id="pagination">
+                <!-- Pagination will be generated here -->
+            </ul>
+        </nav>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let allLogs = [];
+        let filteredLogs = [];
+        let currentPage = 1;
+        const logsPerPage = 10;
+
+        // Load logs from API
+        function loadLogs() {
+            fetch('/api/logs')
+                .then(response => response.json())
+                .then(data => {
+                    allLogs = data.logs || [];
+                    filteredLogs = [...allLogs];
+                    updateStats();
+                    displayLogs();
+                    updatePagination();
+                })
+                .catch(error => {
+                    console.error('Error loading logs:', error);
+                    // Show sample data for demonstration
+                    allLogs = generateSampleLogs();
+                    filteredLogs = [...allLogs];
+                    updateStats();
+                    displayLogs();
+                    updatePagination();
+                });
+        }
+
+        // Generate sample logs for demonstration
+        function generateSampleLogs() {
+            const sampleLogs = [];
+            const titles = [
+                'iPhone 15 Pro Max - 256GB',
+                'Samsung Galaxy S24 Ultra',
+                'MacBook Pro M3 - 14 inch',
+                'Sony WH-1000XM5 Headphones',
+                'Nike Air Jordan 1 Retro',
+                'Adidas Ultraboost 22',
+                'Apple Watch Series 9',
+                'Samsung 65" QLED TV',
+                'Canon EOS R6 Mark II',
+                'PlayStation 5 Console'
+            ];
+            
+            const reasons = [
+                'Suspicious price difference',
+                'Unrealistic discount percentage',
+                'Poor seller rating',
+                'Generic product description',
+                'Missing brand information',
+                'Suspicious seller location',
+                'Inconsistent pricing',
+                'Fake reviews detected',
+                'Suspicious product images',
+                'Unusual shipping terms'
+            ];
+
+            for (let i = 0; i < 25; i++) {
+                const isFake = Math.random() > 0.7;
+                const confidence = (Math.random() * 0.4 + 0.6).toFixed(2);
+                const timestamp = new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000);
+                
+                sampleLogs.push({
+                    offer_data: {
+                        title: titles[Math.floor(Math.random() * titles.length)],
+                        price: Math.floor(Math.random() * 1000) + 100,
+                        original_price: Math.floor(Math.random() * 1500) + 200,
+                        seller: 'Sample Seller ' + (i + 1),
+                        rating: (Math.random() * 2 + 3).toFixed(1)
+                    },
+                    is_fake: isFake,
+                    confidence: parseFloat(confidence),
+                    reasons: reasons.slice(0, Math.floor(Math.random() * 3) + 1),
+                    timestamp: timestamp.toISOString()
+                });
+            }
+            
+            return sampleLogs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+        }
+
+        // Update statistics
+        function updateStats() {
+            const total = allLogs.length;
+            const fake = allLogs.filter(log => log.is_fake).length;
+            const genuine = total - fake;
+            const avgConfidence = allLogs.length > 0 
+                ? Math.round(allLogs.reduce((sum, log) => sum + log.confidence, 0) / allLogs.length * 100)
+                : 0;
+
+            document.getElementById('totalDetections').textContent = total;
+            document.getElementById('fakeDetections').textContent = fake;
+            document.getElementById('genuineDetections').textContent = genuine;
+            document.getElementById('avgConfidence').textContent = avgConfidence + '%';
+        }
+
+        // Display logs
+        function displayLogs() {
+            const container = document.getElementById('logsContainer');
+            const startIndex = (currentPage - 1) * logsPerPage;
+            const endIndex = startIndex + logsPerPage;
+            const pageLogs = filteredLogs.slice(startIndex, endIndex);
+
+            if (pageLogs.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-muted">
+                        <i class="fas fa-inbox fa-2x"></i>
+                        <p>No logs found matching the current filters.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = pageLogs.map(log => `
+                <div class="log-card ${log.is_fake ? 'fake' : 'genuine'}">
+                    <div class="log-header">
+                        <div>
+                            <strong>${log.offer_data.title}</strong>
+                            <div class="log-timestamp">
+                                <i class="fas fa-clock"></i> ${formatTimestamp(log.timestamp)}
+                            </div>
+                        </div>
+                        <div>
+                            <span class="log-prediction ${log.is_fake ? 'fake' : 'genuine'}">
+                                ${log.is_fake ? 'FAKE' : 'GENUINE'}
+                            </span>
+                            <div class="log-confidence">
+                                Confidence: ${Math.round(log.confidence * 100)}%
+                            </div>
+                        </div>
+                    </div>
+                    <div class="log-reasons">
+                        <strong>Reasons:</strong>
+                        ${log.reasons.map(reason => `<span class="log-reason">${reason}</span>`).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Format timestamp
+        function formatTimestamp(timestamp) {
+            const date = new Date(timestamp);
+            return date.toLocaleString();
+        }
+
+        // Update pagination
+        function updatePagination() {
+            const totalPages = Math.ceil(filteredLogs.length / logsPerPage);
+            const pagination = document.getElementById('pagination');
+            
+            if (totalPages <= 1) {
+                pagination.innerHTML = '';
+                return;
+            }
+
+            let paginationHTML = '';
+            
+            // Previous button
+            paginationHTML += `
+                <li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+                    <a class="page-link" href="#" onclick="changePage(${currentPage - 1})">Previous</a>
+                </li>
+            `;
+
+            // Page numbers
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
+                    paginationHTML += `
+                        <li class="page-item ${i === currentPage ? 'active' : ''}">
+                            <a class="page-link" href="#" onclick="changePage(${i})">${i}</a>
+                        </li>
+                    `;
+                } else if (i === currentPage - 3 || i === currentPage + 3) {
+                    paginationHTML += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+                }
+            }
+
+            // Next button
+            paginationHTML += `
+                <li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+                    <a class="page-link" href="#" onclick="changePage(${currentPage + 1})">Next</a>
+                </li>
+            `;
+
+            pagination.innerHTML = paginationHTML;
+        }
+
+        // Change page
+        function changePage(page) {
+            const totalPages = Math.ceil(filteredLogs.length / logsPerPage);
+            if (page >= 1 && page <= totalPages) {
+                currentPage = page;
+                displayLogs();
+                updatePagination();
+            }
+        }
+
+        // Apply filters
+        function applyFilters() {
+            const predictionFilter = document.getElementById('predictionFilter').value;
+            const confidenceFilter = document.getElementById('confidenceFilter').value / 100;
+            const dateFilter = document.getElementById('dateFilter').value;
+
+            filteredLogs = allLogs.filter(log => {
+                // Prediction filter
+                if (predictionFilter !== 'all') {
+                    const isFake = predictionFilter === 'fake';
+                    if (log.is_fake !== isFake) return false;
+                }
+
+                // Confidence filter
+                if (log.confidence < confidenceFilter) return false;
+
+                // Date filter
+                if (dateFilter !== 'all') {
+                    const logDate = new Date(log.timestamp);
+                    const now = new Date();
+                    
+                    if (dateFilter === 'today') {
+                        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                        if (logDate < today) return false;
+                    } else if (dateFilter === 'week') {
+                        const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+                        if (logDate < weekAgo) return false;
+                    } else if (dateFilter === 'month') {
+                        const monthAgo = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
+                        if (logDate < monthAgo) return false;
+                    }
+                }
+
+                return true;
+            });
+
+            currentPage = 1;
+            displayLogs();
+            updatePagination();
+        }
+
+        // Load logs when page loads
+        document.addEventListener('DOMContentLoaded', loadLogs);
+
+        // Auto-refresh logs every 30 seconds
+        setInterval(loadLogs, 30000);
+    </script>
+</body>
+</html> 

@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fake Offer Detector</title>
+    <style>
+        body {
+            width: 350px;
+            min-height: 400px;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .status {
+            padding: 10px 15px;
+            background: rgba(255, 255, 255, 0.1);
+            margin: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .status.connected {
+            background: rgba(76, 175, 80, 0.3);
+            border: 1px solid rgba(76, 175, 80, 0.5);
+        }
+
+        .status.disconnected {
+            background: rgba(244, 67, 54, 0.3);
+            border: 1px solid rgba(244, 67, 54, 0.5);
+        }
+
+        .stats {
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            margin: 10px;
+            border-radius: 8px;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 8px 0;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .stat-item:last-child {
+            border-bottom: none;
+        }
+
+        .stat-label {
+            font-weight: 500;
+        }
+
+        .stat-value {
+            font-weight: 600;
+            color: #ffd700;
+        }
+
+        .controls {
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            margin: 10px;
+            border-radius: 8px;
+        }
+
+        .control-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 10px 0;
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(255, 255, 255, 0.3);
+            transition: .4s;
+            border-radius: 24px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: #4CAF50;
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+
+        .button {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 5px;
+            transition: background 0.3s;
+        }
+
+        .button:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .button:active {
+            background: rgba(255, 255, 255, 0.4);
+        }
+
+        .footer {
+            padding: 10px 15px;
+            text-align: center;
+            font-size: 12px;
+            opacity: 0.8;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top: 3px solid white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🛡️ Fake Offer Detector</h1>
+    </div>
+
+    <div id="loading" class="loading">
+        <div class="spinner"></div>
+        <div>Loading...</div>
+    </div>
+
+    <div id="content" style="display: none;">
+        <div id="status" class="status">
+            <div id="status-text">Checking connection...</div>
+        </div>
+
+        <div class="stats">
+            <h3>📊 Detection Statistics</h3>
+            <div class="stat-item">
+                <span class="stat-label">Total Detections:</span>
+                <span id="total-detections" class="stat-value">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Fake Offers:</span>
+                <span id="fake-detections" class="stat-value">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Genuine Offers:</span>
+                <span id="genuine-detections" class="stat-value">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Accuracy:</span>
+                <span id="accuracy" class="stat-value">0%</span>
+            </div>
+        </div>
+
+        <div class="controls">
+            <h3>⚙️ Settings</h3>
+            <div class="control-item">
+                <span>Enable Detection</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="enable-detection" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <div class="control-item">
+                <span>Show Alerts</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="show-alerts" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <div class="control-item">
+                <span>Highlight Offers</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="highlight-offers" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <div style="text-align: center; padding: 10px;">
+            <button id="refresh-stats" class="button">🔄 Refresh Stats</button>
+            <button id="clear-stats" class="button">🗑️ Clear Stats</button>
+        </div>
+
+        <div class="footer">
+            <div>Powered by Hybrid ML + Rule Engine</div>
+            <div style="margin-top: 5px;">
+                <a href="#" id="admin-link" style="color: #ffd700; text-decoration: none;">Admin Dashboard</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+</html> 

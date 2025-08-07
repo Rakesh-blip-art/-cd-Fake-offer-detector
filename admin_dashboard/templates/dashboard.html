@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fake Offer Detector - Admin Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .feature-importance {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        .log-entry {
+            background: #f8f9fa;
+            border-left: 4px solid #007bff;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+        }
+        .navbar-brand {
+            font-weight: bold;
+            color: #667eea !important;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-shield-alt"></i> Fake Offer Detector Admin
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+                <a class="nav-link" href="/performance"><i class="fas fa-chart-line"></i> Performance</a>
+                <a class="nav-link" href="/logs"><i class="fas fa-list"></i> Logs</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <!-- Header -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <h1><i class="fas fa-tachometer-alt"></i> Admin Dashboard</h1>
+                <p class="text-muted">Monitor model performance and manage detection rules</p>
+            </div>
+        </div>
+
+        <!-- Statistics Cards -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <h3><i class="fas fa-database"></i> {{ stats.total_samples }}</h3>
+                    <p>Total Samples</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <h3><i class="fas fa-graduation-cap"></i> {{ stats.train_samples }}</h3>
+                    <p>Training Samples</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <h3><i class="fas fa-vial"></i> {{ stats.test_samples }}</h3>
+                    <p>Test Samples</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <h3><i class="fas fa-exclamation-triangle"></i> {{ stats.fake_offers_train + stats.fake_offers_test }}</h3>
+                    <p>Fake Offers Detected</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-cogs"></i> Model Management</h5>
+                    </div>
+                    <div class="card-body">
+                        <button class="btn btn-primary me-2" onclick="retrainModel()">
+                            <i class="fas fa-sync-alt"></i> Retrain Model
+                        </button>
+                        <button class="btn btn-success me-2" onclick="updateRules()">
+                            <i class="fas fa-edit"></i> Update Rules
+                        </button>
+                        <button class="btn btn-info" onclick="refreshStats()">
+                            <i class="fas fa-refresh"></i> Refresh Stats
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Feature Importance Chart -->
+        <div class="row">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-chart-bar"></i> Feature Importance</h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="featureImportanceChart" width="400" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-list"></i> Recent Detections</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if logs %}
+                            {% for log in logs[-5:] %}
+                            <div class="log-entry">
+                                <small class="text-muted">{{ log.timestamp }}</small><br>
+                                <strong>{{ log.title[:50] }}...</strong><br>
+                                <span class="badge bg-{{ 'danger' if log.is_fake else 'success' }}">
+                                    {{ 'FAKE' if log.is_fake else 'GENUINE' }}
+                                </span>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <p class="text-muted">No recent detections</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Feature Importance Chart
+        const ctx = document.getElementById('featureImportanceChart').getContext('2d');
+        const featureData = {{ feature_importance | tojson }};
+        
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: featureData.features,
+                datasets: [{
+                    label: 'Importance Score',
+                    data: featureData.importance,
+                    backgroundColor: 'rgba(102, 126, 234, 0.8)',
+                    borderColor: 'rgba(102, 126, 234, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 0.3
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                }
+            }
+        });
+
+        // Retrain Model
+        function retrainModel() {
+            fetch('/api/retrain', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Model retraining completed successfully!');
+                    location.reload();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            })
+            .catch(error => {
+                alert('Error retraining model: ' + error);
+            });
+        }
+
+        // Update Rules
+        function updateRules() {
+            const rules = {
+                excessive_discount_threshold: 80,
+                urgency_keywords: ['only', 'left', 'stock', 'limited', 'hurry'],
+                manipulative_keywords: ['amazing', 'incredible', 'unbelievable'],
+                price_difference_threshold: 0.1
+            };
+
+            fetch('/api/update-rules', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(rules)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Rules updated successfully!');
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            })
+            .catch(error => {
+                alert('Error updating rules: ' + error);
+            });
+        }
+
+        // Refresh Stats
+        function refreshStats() {
+            location.reload();
+        }
+    </script>
+</body>
+</html> 
